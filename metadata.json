@@ -1,0 +1,6 @@
+{
+  "name": "Audio Box",
+  "description": "Cross-platform audio studio for voice notes, royalty-free music and sound effects, AI mastering, real-time collaboration, and offline cloud sync.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

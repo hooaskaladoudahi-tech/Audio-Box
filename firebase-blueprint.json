@@ -1,0 +1,195 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile isolated to the authenticated owner.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 100 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "photoURL", "updatedAt"]
+    },
+    "VoiceNote": {
+      "title": "VoiceNote",
+      "description": "Recorded and organized voice memo with waveform peaks, transcript, folder, and optional sharing.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 140 },
+        "folder": { "type": "string", "maxLength": 60 },
+        "tags": { "type": "array" },
+        "transcript": { "type": "string", "maxLength": 10000 },
+        "durationSec": { "type": "number" },
+        "sampleRate": { "type": "number" },
+        "waveformPeaks": { "type": "array" },
+        "audioBase64": { "type": "string", "maxLength": 650000 },
+        "mimeType": { "type": "string", "maxLength": 64 },
+        "isShared": { "type": "boolean" },
+        "shareCode": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "title",
+        "folder",
+        "tags",
+        "transcript",
+        "durationSec",
+        "sampleRate",
+        "waveformPeaks",
+        "audioBase64",
+        "mimeType",
+        "isShared",
+        "shareCode",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AudioProject": {
+      "title": "AudioProject",
+      "description": "Multi-track studio project with BPM, mastering bus parameters, and real-time collaboration toggle.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 140 },
+        "bpm": { "type": "number" },
+        "sampleRate": { "type": "number" },
+        "tracksCount": { "type": "number" },
+        "isCollabOpen": { "type": "boolean" },
+        "masterPresetName": { "type": "string", "maxLength": 80 },
+        "mastering": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "title",
+        "bpm",
+        "sampleRate",
+        "tracksCount",
+        "isCollabOpen",
+        "masterPresetName",
+        "mastering",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StudioTrack": {
+      "title": "StudioTrack",
+      "description": "Individual audio, synth, drum, SFX, or cloud library track inside a studio project.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 80 },
+        "type": { "type": "string", "enum": ["voice", "synth", "drums", "sfx", "library"] },
+        "volume": { "type": "number" },
+        "pan": { "type": "number" },
+        "muted": { "type": "boolean" },
+        "solo": { "type": "boolean" },
+        "eqLow": { "type": "number" },
+        "eqMid": { "type": "number" },
+        "eqHigh": { "type": "number" },
+        "color": { "type": "string", "maxLength": 32 },
+        "pattern": { "type": "array" },
+        "synthPreset": { "type": "string", "maxLength": 64 },
+        "librarySoundId": { "type": "string", "maxLength": 64 },
+        "isCollabOpen": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "projectId",
+        "ownerId",
+        "name",
+        "type",
+        "volume",
+        "pan",
+        "muted",
+        "solo",
+        "eqLow",
+        "eqMid",
+        "eqHigh",
+        "color",
+        "pattern",
+        "synthPreset",
+        "librarySoundId",
+        "isCollabOpen",
+        "updatedAt"
+      ]
+    },
+    "ProjectBackup": {
+      "title": "ProjectBackup",
+      "description": "Automated or manual cloud backup snapshot for a studio project.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "label": { "type": "string", "maxLength": 120 },
+        "trigger": { "type": "string", "enum": ["auto", "manual", "pre-master"] },
+        "tracksCount": { "type": "number" },
+        "bpm": { "type": "number" },
+        "masterPresetName": { "type": "string", "maxLength": 80 },
+        "mastering": { "type": "object" },
+        "tracksSnapshot": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "projectId", "ownerId", "label", "trigger", "tracksCount", "bpm", "masterPresetName", "mastering", "tracksSnapshot", "createdAt"]
+    },
+    "CloudSound": {
+      "title": "CloudSound",
+      "description": "Royalty-free user-published sound effect or synth preset in the cloud library.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 100 },
+        "category": { "type": "string", "enum": ["drums", "synth", "foley", "ambience", "vocal", "fx"] },
+        "bpm": { "type": "number" },
+        "durationSec": { "type": "number" },
+        "sampleRate": { "type": "number" },
+        "synthPreset": { "type": "string", "maxLength": 64 },
+        "tags": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "title", "category", "bpm", "durationSec", "sampleRate", "synthPreset", "tags", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only user profile document storing verified Google account details."
+    },
+    "/voiceNotes/{noteId}": {
+      "schema": { "$ref": "#/entities/VoiceNote" },
+      "description": "User voice notes with folder organization, tags, transcription, and optional share code."
+    },
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/AudioProject" },
+      "description": "Multi-track studio projects with mastering bus settings and collaboration flags."
+    },
+    "/projects/{projectId}/tracks/{trackId}": {
+      "schema": { "$ref": "#/entities/StudioTrack" },
+      "description": "Tracks belonging to a parent studio project."
+    },
+    "/projects/{projectId}/backups/{backupId}": {
+      "schema": { "$ref": "#/entities/ProjectBackup" },
+      "description": "Automated and manual cloud backup snapshots for a studio project."
+    },
+    "/cloudSounds/{soundId}": {
+      "schema": { "$ref": "#/entities/CloudSound" },
+      "description": "Community-contributed royalty-free cloud sound library entries."
+    }
+  }
+}

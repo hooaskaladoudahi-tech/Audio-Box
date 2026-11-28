@@ -1,0 +1,359 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Default-deny global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global hardened primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isStringBounded(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isNumberInRange(val, minVal, maxVal) {
+      return (val is int || val is float) && val >= minVal && val <= maxVal;
+    }
+
+    // Entity validation blueprints
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'photoURL', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'updatedAt'])
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && isStringBounded(data.displayName, 1, 100)
+        && isStringBounded(data.email, 3, 160)
+        && isStringBounded(data.photoURL, 0, 500)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVoiceNote(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'title', 'folder', 'tags', 'transcript',
+          'durationSec', 'sampleRate', 'waveformPeaks', 'audioBase64',
+          'mimeType', 'isShared', 'shareCode', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'title', 'folder', 'tags', 'transcript',
+          'durationSec', 'sampleRate', 'waveformPeaks', 'audioBase64',
+          'mimeType', 'isShared', 'shareCode', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && isStringBounded(data.title, 1, 140)
+        && isStringBounded(data.folder, 1, 60)
+        && data.tags is list
+        && data.tags.size() <= 10
+        && (data.tags.size() == 0 || isStringBounded(data.tags[0], 1, 32))
+        && isStringBounded(data.transcript, 0, 10000)
+        && isNumberInRange(data.durationSec, 0, 36000)
+        && isNumberInRange(data.sampleRate, 8000, 192000)
+        && data.waveformPeaks is list
+        && data.waveformPeaks.size() <= 160
+        && (data.waveformPeaks.size() == 0 || isNumberInRange(data.waveformPeaks[0], 0, 1))
+        && isStringBounded(data.audioBase64, 0, 650000)
+        && isStringBounded(data.mimeType, 1, 64)
+        && data.isShared is bool
+        && isStringBounded(data.shareCode, 0, 64)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMasteringMap(m) {
+      return m is map
+        && m.keys().hasAll([
+          'eqLowGain', 'eqMidGain', 'eqHighGain',
+          'compThreshold', 'compRatio', 'stereoWidth',
+          'limiterCeiling', 'warmth'
+        ])
+        && m.keys().hasOnly([
+          'eqLowGain', 'eqMidGain', 'eqHighGain',
+          'compThreshold', 'compRatio', 'stereoWidth',
+          'limiterCeiling', 'warmth'
+        ])
+        && isNumberInRange(m.eqLowGain, -18, 18)
+        && isNumberInRange(m.eqMidGain, -18, 18)
+        && isNumberInRange(m.eqHighGain, -18, 18)
+        && isNumberInRange(m.compThreshold, -60, 0)
+        && isNumberInRange(m.compRatio, 1, 20)
+        && isNumberInRange(m.stereoWidth, 0, 2)
+        && isNumberInRange(m.limiterCeiling, -12, 0)
+        && isNumberInRange(m.warmth, 0, 1);
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'title', 'bpm', 'sampleRate', 'tracksCount',
+          'isCollabOpen', 'masterPresetName', 'mastering', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'title', 'bpm', 'sampleRate', 'tracksCount',
+          'isCollabOpen', 'masterPresetName', 'mastering', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && isStringBounded(data.title, 1, 140)
+        && isNumberInRange(data.bpm, 40, 240)
+        && isNumberInRange(data.sampleRate, 44100, 192000)
+        && isNumberInRange(data.tracksCount, 0, 32)
+        && data.isCollabOpen is bool
+        && isStringBounded(data.masterPresetName, 1, 80)
+        && isValidMasteringMap(data.mastering)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStudioTrack(data, projectId) {
+      return data.keys().hasAll([
+          'id', 'projectId', 'ownerId', 'name', 'type', 'volume', 'pan',
+          'muted', 'solo', 'eqLow', 'eqMid', 'eqHigh', 'color',
+          'pattern', 'synthPreset', 'librarySoundId', 'isCollabOpen', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'projectId', 'ownerId', 'name', 'type', 'volume', 'pan',
+          'muted', 'solo', 'eqLow', 'eqMid', 'eqHigh', 'color',
+          'pattern', 'synthPreset', 'librarySoundId', 'isCollabOpen', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.projectId == projectId
+        && isValidId(data.ownerId)
+        && isStringBounded(data.name, 1, 80)
+        && data.type in ['voice', 'synth', 'drums', 'sfx', 'library']
+        && isNumberInRange(data.volume, 0, 2)
+        && isNumberInRange(data.pan, -1, 1)
+        && data.muted is bool
+        && data.solo is bool
+        && isNumberInRange(data.eqLow, -18, 18)
+        && isNumberInRange(data.eqMid, -18, 18)
+        && isNumberInRange(data.eqHigh, -18, 18)
+        && isStringBounded(data.color, 1, 32)
+        && data.pattern is list
+        && data.pattern.size() <= 32
+        && (data.pattern.size() == 0 || isNumberInRange(data.pattern[0], 0, 127))
+        && isStringBounded(data.synthPreset, 0, 64)
+        && isStringBounded(data.librarySoundId, 0, 64)
+        && data.isCollabOpen is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBackup(data, projectId) {
+      return data.keys().hasAll([
+          'id', 'projectId', 'ownerId', 'label', 'trigger',
+          'tracksCount', 'bpm', 'masterPresetName', 'mastering',
+          'tracksSnapshot', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'projectId', 'ownerId', 'label', 'trigger',
+          'tracksCount', 'bpm', 'masterPresetName', 'mastering',
+          'tracksSnapshot', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && data.projectId == projectId
+        && isValidId(data.ownerId)
+        && isStringBounded(data.label, 1, 120)
+        && data.trigger in ['auto', 'manual', 'pre-master']
+        && isNumberInRange(data.tracksCount, 0, 32)
+        && isNumberInRange(data.bpm, 40, 240)
+        && isStringBounded(data.masterPresetName, 1, 80)
+        && isValidMasteringMap(data.mastering)
+        && data.tracksSnapshot is list
+        && data.tracksSnapshot.size() <= 16
+        && (data.tracksSnapshot.size() == 0 || data.tracksSnapshot[0] is map)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCloudSound(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'title', 'category', 'bpm', 'durationSec',
+          'sampleRate', 'synthPreset', 'tags', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'title', 'category', 'bpm', 'durationSec',
+          'sampleRate', 'synthPreset', 'tags', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && isStringBounded(data.title, 1, 100)
+        && data.category in ['drums', 'synth', 'foley', 'ambience', 'vocal', 'fx']
+        && isNumberInRange(data.bpm, 0, 240)
+        && isNumberInRange(data.durationSec, 0.1, 600)
+        && isNumberInRange(data.sampleRate, 8000, 192000)
+        && isStringBounded(data.synthPreset, 1, 64)
+        && data.tags is list
+        && data.tags.size() <= 8
+        && (data.tags.size() == 0 || isStringBounded(data.tags[0], 1, 32))
+        && data.createdAt is timestamp;
+    }
+
+    // 1. Private User Profiles (PII Isolated)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isVerified()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoURL', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // 2. Voice Notes
+    match /voiceNotes/{noteId} {
+      allow get: if isSignedIn() && isValidId(noteId)
+        && (existing().ownerId == request.auth.uid || existing().isShared == true);
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(noteId)
+        && incoming().id == noteId
+        && incoming().ownerId == request.auth.uid
+        && isValidVoiceNote(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(noteId)
+        && isValidVoiceNote(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'folder', 'tags', 'transcript', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['isShared', 'shareCode', 'updatedAt'])
+        );
+      allow delete: if isVerified() && isValidId(noteId) && existing().ownerId == request.auth.uid;
+    }
+
+    // 3. Studio Projects
+    match /projects/{projectId} {
+      allow get: if isSignedIn() && isValidId(projectId)
+        && (existing().ownerId == request.auth.uid || existing().isCollabOpen == true);
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(projectId)
+        && incoming().id == projectId
+        && incoming().ownerId == request.auth.uid
+        && isValidProject(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(projectId)
+        && isValidProject(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (existing().ownerId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'bpm', 'sampleRate', 'tracksCount', 'isCollabOpen',
+            'masterPresetName', 'mastering', 'updatedAt'
+          ])) ||
+          (existing().isCollabOpen == true && incoming().diff(existing()).affectedKeys().hasOnly([
+            'bpm', 'tracksCount', 'masterPresetName', 'mastering', 'updatedAt'
+          ]))
+        );
+      allow delete: if isVerified() && isValidId(projectId) && existing().ownerId == request.auth.uid;
+
+      // 3a. Studio Tracks Subcollection (Master Gate, cost-safe list)
+      match /tracks/{trackId} {
+        function parentProject() {
+          return get(/databases/$(database)/documents/projects/$(projectId)).data;
+        }
+        function canAccessParent() {
+          return exists(/databases/$(database)/documents/projects/$(projectId))
+            && (parentProject().ownerId == request.auth.uid || parentProject().isCollabOpen == true);
+        }
+
+        allow get: if isSignedIn() && isValidId(projectId) && isValidId(trackId) && canAccessParent();
+        allow list: if isSignedIn() && resource.data.projectId == projectId
+          && (resource.data.ownerId == request.auth.uid || resource.data.isCollabOpen == true);
+        allow create: if isVerified()
+          && isValidId(projectId)
+          && isValidId(trackId)
+          && incoming().id == trackId
+          && incoming().ownerId == request.auth.uid
+          && isValidStudioTrack(incoming(), projectId)
+          && incoming().updatedAt == request.time
+          && canAccessParent();
+        allow update: if isVerified()
+          && isValidId(projectId)
+          && isValidId(trackId)
+          && isValidStudioTrack(incoming(), projectId)
+          && incoming().id == existing().id
+          && incoming().projectId == existing().projectId
+          && incoming().ownerId == existing().ownerId
+          && incoming().updatedAt == request.time
+          && canAccessParent()
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'volume', 'pan', 'muted', 'solo', 'eqLow', 'eqMid', 'eqHigh',
+              'pattern', 'synthPreset', 'librarySoundId', 'isCollabOpen', 'updatedAt'
+            ])
+          );
+        allow delete: if isVerified() && isValidId(projectId) && isValidId(trackId) && canAccessParent();
+      }
+
+      // 3b. Automated Cloud Backups Subcollection (Owner-Only Master Gate)
+      match /backups/{backupId} {
+        function isProjectOwner() {
+          return exists(/databases/$(database)/documents/projects/$(projectId))
+            && get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid;
+        }
+
+        allow get: if isSignedIn() && isValidId(projectId) && isValidId(backupId) && isProjectOwner();
+        allow list: if isSignedIn() && resource.data.projectId == projectId && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerified()
+          && isValidId(projectId)
+          && isValidId(backupId)
+          && incoming().id == backupId
+          && incoming().ownerId == request.auth.uid
+          && isValidBackup(incoming(), projectId)
+          && incoming().createdAt == request.time
+          && isProjectOwner();
+        allow update: if false;
+        allow delete: if isVerified() && isValidId(projectId) && isValidId(backupId) && isProjectOwner();
+      }
+    }
+
+    // 4. Community Royalty-Free Cloud Sounds
+    match /cloudSounds/{soundId} {
+      allow get: if isSignedIn() && isValidId(soundId);
+      allow list: if isSignedIn() && resource.data.category is string;
+      allow create: if isVerified()
+        && isValidId(soundId)
+        && incoming().id == soundId
+        && incoming().ownerId == request.auth.uid
+        && isValidCloudSound(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isVerified() && isValidId(soundId) && existing().ownerId == request.auth.uid;
+    }
+  }
+}
